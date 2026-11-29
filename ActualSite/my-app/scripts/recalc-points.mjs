@@ -1,18 +1,14 @@
-// Rebuilds every user's point total from their records: solves (points per
-// challenge per language) plus achievements (e.g. "Learned Rust" for a
-// member's first solve in a language). Run it if a total ever looks wrong:
+// Rebuilds every user's point total from their records: solves, achievements
+// (e.g. "Learned Rust") and bonuses (weekly streaks and sweeps, shipped
+// ideas). Run it if a total ever looks wrong:
 //
 //   npm run points:recalc                    shows what would change
 //   npm run points:recalc -- --fix           saves the corrected totals
 //
-// After changing how much languages are worth (lib/judge/languageList.mjs),
-// you can also re-price everything already earned under the new rules:
-//
-//   npm run points:recalc -- --reprice --fix
-//
-// --reprice sets each solve to what it's worth now, and gives each member
-// the "Learned <language>" achievement for every language they've solved
-// something in (if they don't have it yet).
+// Note: --reprice is from the old per-language rules (every solve paid its
+// language's full amount). Under weekly points a solve's `points` is what it
+// ADDED (a top-up, or 0 for practice), so don't run --reprice anymore: it
+// would hand out full points for every language again.
 
 import { MongoClient } from "mongodb";
 import { pointsFor } from "../lib/judge/languageList.mjs";
@@ -25,6 +21,11 @@ if (!process.env.MONGODB_URI) {
 
 const fix = process.argv.includes("--fix");
 const reprice = process.argv.includes("--reprice");
+if (reprice && !process.argv.includes("--old-rules")) {
+  console.log("--reprice is from the old per-language points rules and would undo weekly points. Skipping it.");
+  console.log("(If you really mean it, add --old-rules.)");
+  process.exit(1);
+}
 const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
 
 try {
@@ -77,6 +78,7 @@ try {
   };
   for await (const solve of solves.find({}, { projection: { userId: 1, points: 1 } })) add(solve.userId, solve.points);
   for await (const achievement of achievements.find({}, { projection: { userId: 1, points: 1 } })) add(achievement.userId, achievement.points);
+  for await (const bonus of db.collection("bonuses").find({}, { projection: { userId: 1, points: 1 } })) add(bonus.userId, bonus.points);
 
   let wrong = 0;
   for await (const user of db.collection("users").find({}, { projection: { name: 1, email: 1, points: 1 } })) {

@@ -17,6 +17,7 @@ import { runCode } from "@/lib/judge0Client";
 import { getRunnerSettings, subscribeRunnerSettings } from "@/lib/runnerSettings";
 import { LANGUAGE_LIST, pointsFor } from "@/lib/judge/languageList.mjs";
 import { LEARNED_LANGUAGE_POINTS } from "@/lib/achievements.mjs";
+import { topUp } from "@/lib/pointsRules.mjs";
 import TestResults from "./TestResults";
 
 const MonacoEditor = dynamic(
@@ -71,7 +72,11 @@ export default function CodeEditor({
   starters = {},
   supportedLanguages = null,
   solvedLanguages = [],
-  usedLanguages = null, // languages this member has solved anything in (null = signed out)
+  usedLanguages = null, // older name for learnedLanguages (the fair page still passes this)
+  learnedLanguages = null, // languages whose "Learned" achievement this member has (null = signed out)
+  learnedHere = false, // true if this challenge already unlocked a "Learned" achievement for them
+  pointsOpen = true, // false once the challenge's points week is over (practice only)
+  creditBest = 0, // the most this challenge has paid them so far
   basePoints = 10,
   beginner = false, // simpler layout for the club fair page (app/fair)
   onGraded = null, // called with { result, points, mode } after Run / Submit
@@ -103,7 +108,9 @@ export default function CodeEditor({
   const [results, setResults] = useState(null);
   const [points, setPoints] = useState(null);
   const [solved, setSolved] = useState(solvedLanguages);
-  const [used, setUsed] = useState(usedLanguages);
+  const [used, setUsed] = useState(learnedLanguages ?? usedLanguages);
+  const [usedHere, setUsedHere] = useState(learnedHere);
+  const [best, setBest] = useState(creditBest);
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(null); // "run" | "submit" | null
   const [editorReady, setEditorReady] = useState(false);
@@ -238,16 +245,38 @@ export default function CodeEditor({
       if (onGraded) onGraded({ result: data.result, points: data.points, mode });
       if (data.points) {
         setPoints({ ...data.points, languageId });
-        if (data.points.awarded > 0 || data.points.alreadySolved) {
+        if (!data.points.error) {
           setSolved((current) => (current.includes(languageId) ? current : [...current, languageId]));
+        }
+        if (typeof data.points.best === "number") setBest(data.points.best);
+        if (data.points.achievements?.length) {
+          setUsedHere(true);
           setUsed((current) => (current && !current.includes(languageId) ? [...current, languageId] : current));
         }
         // Tell the navbar to refresh the point total.
-        if (data.points.awarded > 0) window.dispatchEvent(new Event("ncc:points-changed"));
+        if (data.points.awarded + (data.points.bonus || 0) > 0) window.dispatchEvent(new Event("ncc:points-changed"));
       }
     } catch (error) {
       setMessage({ kind: "error", text: `Could not reach the server. (${error.message})` });
     }
+  }
+
+  // "Rust (60 pts +25 for learning it) ✓ solved", "Java (+5 top-up)", "C (practice)"
+  function languageLabel(language) {
+    let label = language.name;
+    if (hasTests) {
+      if (!pointsOpen) {
+        label += " (practice)";
+      } else {
+        const worth = pointsFor(basePoints, language.id);
+        const extra = topUp(worth, best);
+        const parts = [best > 0 ? (extra > 0 ? `+${extra} top-up` : "no extra pts") : `${worth} pts`];
+        if (used && !used.includes(language.id) && !usedHere) parts.push(`+${LEARNED_LANGUAGE_POINTS} for learning it`);
+        label += ` (${parts.join(" ")})`;
+      }
+    }
+    if (solved.includes(language.id)) label += " ✓ solved";
+    return label;
   }
 
   async function handle(mode) {
@@ -279,19 +308,22 @@ export default function CodeEditor({
       >
         {shownLanguages.map((language) => (
           <option key={language.id} value={language.id}>
-            {language.name}
-            {hasTests ? ` (${pointsFor(basePoints, language.id)} pts` : ""}
-            {hasTests && used && !used.includes(language.id) ? ` +${LEARNED_LANGUAGE_POINTS} for learning it` : ""}
-            {hasTests ? ")" : ""}
-            {solved.includes(language.id) ? " ✓ solved" : ""}
+            {languageLabel(language)}
           </option>
         ))}
       </select>
       {hasTests && !beginner && (
         <p className="editor-hint">
-          Languages you don&apos;t learn in class are worth more: C++ 1.25×, JavaScript, TypeScript, C, Rust and Go
-          1.5×. Your first solve in a language unlocks its &quot;Learned&quot; achievement: +{LEARNED_LANGUAGE_POINTS} for
-          learning it.
+          {pointsOpen ? (
+            <>
+              Each challenge pays once, during its week. Languages you don&apos;t learn in class are worth more: C++
+              1.25×, JavaScript, TypeScript, C, Rust and Go 1.5×. Solved it already? Re-solve in a language worth more
+              to top up. Your first solve in a new language unlocks its &quot;Learned&quot; achievement: +
+              {LEARNED_LANGUAGE_POINTS} (one per challenge).
+            </>
+          ) : (
+            <>Practice mode: this challenge&apos;s points week is over. Solves still count toward your week badges.</>
+          )}
         </p>
       )}
 

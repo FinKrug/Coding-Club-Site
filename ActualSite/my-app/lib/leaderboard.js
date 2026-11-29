@@ -2,11 +2,13 @@ import { ObjectId } from "mongodb";
 import { withDb } from "@/lib/mongodb";
 import { cached } from "@/lib/cache";
 import { LANGUAGE_LIST } from "@/lib/judge/languageList.mjs";
+import { addDays, clubMidnight, clubToday, mondayOf } from "@/lib/clubTime";
+import { shortDate } from "@/lib/pointsRules.mjs";
 
-// The leaderboard ranks members by points EARNED (solves + achievements),
-// worked out from the records rather than users.points. That way spending
-// points in the shop never drops anyone down the board, and "this month"
-// can count only what was earned this month.
+// The leaderboard ranks members by points EARNED (solves + achievements +
+// bonuses), worked out from the records rather than users.points. That way
+// spending points in the shop never drops anyone down the board, and "this
+// week" can count only what was earned since Monday.
 //
 // What other members see: first name + last initial, points, challenges
 // solved and languages used. Never emails. Members can hide themselves
@@ -18,7 +20,6 @@ export const LEADERBOARD_SIZE = 50;
 // How long a cached leaderboard is reused. A new solve clears it right away
 // on the Worker that handled it; other Workers catch up within this time.
 const BOARD_TTL_MS = 60 * 1000;
-const CLUB_TIME_ZONE = "America/Denver"; // Neumont is in Utah
 
 // "Finley Krug" -> "Finley K."   "Finley" -> "Finley"
 export function displayName(name) {
@@ -28,37 +29,21 @@ export function displayName(name) {
   return `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`;
 }
 
-// Midnight on the 1st of the current month, club time, as a Date.
-export function startOfMonth(now = new Date()) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", { timeZone: CLUB_TIME_ZONE, year: "numeric", month: "numeric" })
-      .formatToParts(now)
-      .map((p) => [p.type, p.value])
-  );
-  const guess = Date.UTC(Number(parts.year), Number(parts.month) - 1, 1);
-  // How far club time is behind UTC at that moment (6 or 7 hours).
-  const clock = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: CLUB_TIME_ZONE,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-    })
-      .formatToParts(new Date(guess))
-      .map((p) => [p.type, p.value])
-  );
-  const asIfUtc = Date.UTC(clock.year, clock.month - 1, clock.day, clock.hour, clock.minute);
-  return new Date(guess + (guess - asIfUtc));
+// Midnight on Monday of the current club week (Utah time), as a Date.
+export function startOfWeek(now = new Date()) {
+  return clubMidnight(mondayOf(clubToday(now)));
 }
 
-export function monthName(now = new Date()) {
-  return now.toLocaleDateString("en-US", { timeZone: CLUB_TIME_ZONE, month: "long", year: "numeric" });
+// "Nov 23 – 29" (or "Nov 30 – Dec 6") for the current club week.
+export function weekRange(now = new Date()) {
+  const monday = mondayOf(clubToday(now));
+  const sunday = addDays(monday, 6);
+  const start = shortDate(monday);
+  const end = shortDate(sunday);
+  return start.split(" ")[0] === end.split(" ")[0] ? `${start} – ${end.split(" ")[1]}` : `${start} – ${end}`;
 }
 
-// period: "all" or "month". viewerId: the signed-in member (or null).
+// period: "all" or "week". viewerId: the signed-in member (or null).
 // Returns {
 //   rows: [{ rank, name, points, challenges, languages, isYou }]  (top 50)
 //   you:  your row if you're ranked below the top 50, else null
@@ -66,7 +51,7 @@ export function monthName(now = new Date()) {
 //   ranked: how many members are on the board
 // }
 export async function getLeaderboard({ period = "all", viewerId = null } = {}) {
-  const since = period === "month" ? startOfMonth() : null;
+  const since = period === "week" ? startOfWeek() : null;
   // The ranking is the same for everyone, so it's cached (lib/cache.js).
   // Only the "You" marker below depends on who's looking.
   const { ranked, hiddenIds } = await cached(
@@ -89,10 +74,11 @@ export async function getLeaderboard({ period = "all", viewerId = null } = {}) {
 async function loadRanking(since) {
   const solveMatch = { awarded: { $ne: false }, ...(since && { solvedAt: { $gte: since } }) };
   const achievementMatch = since ? { unlockedAt: { $gte: since } } : {};
+  const bonusMatch = since ? { awardedAt: { $gte: since } } : {};
 
   const { solveTotals, achievementTotals, users } = await withDb(async (db) => {
     const solvesColl = db.collection("solves");
-    const [byChallenge, byLanguage, achievementTotals] = await Promise.all([
+    const [byChallenge, byLanguage, achievementTotals, bonusTotals] = await Promise.all([
       // Points and number of different challenges solved, per member.
       solvesColl
         .aggregate([
@@ -113,10 +99,15 @@ async function loadRanking(since) {
         .collection("achievements")
         .aggregate([{ $match: achievementMatch }, { $group: { _id: "$userId", points: { $sum: "$points" } } }])
         .toArray(),
+      // Streaks, weekly sweeps and shipped ideas.
+      db
+        .collection("bonuses")
+        .aggregate([{ $match: bonusMatch }, { $group: { _id: "$userId", points: { $sum: "$points" } } }])
+        .toArray(),
     ]);
     const languageCounts = new Map(byLanguage.map((t) => [String(t._id), t.languages]));
     const solveTotals = byChallenge.map((t) => ({ ...t, languages: languageCounts.get(String(t._id)) || 0 }));
-    const ids = [...new Set([...solveTotals, ...achievementTotals].map((t) => String(t._id)))].map(
+    const ids = [...new Set([...solveTotals, ...achievementTotals, ...bonusTotals].map((t) => String(t._id)))].map(
       (id) => new ObjectId(id)
     );
     const users = ids.length
@@ -125,7 +116,7 @@ async function loadRanking(since) {
           .find({ _id: { $in: ids } }, { projection: { name: 1, hideFromLeaderboard: 1, createdAt: 1 } })
           .toArray()
       : [];
-    return { solveTotals, achievementTotals, users };
+    return { solveTotals, achievementTotals: [...achievementTotals, ...bonusTotals], users };
   });
 
   const byUser = new Map();

@@ -88,6 +88,9 @@ function Navbar() {
           <Link href="/leaderboard" className="nav-link">
             Leaderboard
           </Link>
+          <Link href="/ideas" className="nav-link">
+            Ideas
+          </Link>
           <Link href="/resources" className="nav-link">
             Resources
           </Link>

@@ -16,7 +16,8 @@
     "db:seed": "node --env-file=.env.local scripts/seed-challenges.mjs",
     "db:check": "node --env-file=.env.local scripts/check-challenges.mjs",
     "judge:selftest": "node --env-file=.env.local scripts/judge-selftest.mjs",
-    "points:recalc": "node --env-file=.env.local scripts/recalc-points.mjs"
+    "points:recalc": "node --env-file=.env.local scripts/recalc-points.mjs",
+    "role": "node --env-file=.env.local scripts/set-role.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

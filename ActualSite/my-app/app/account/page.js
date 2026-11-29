@@ -5,6 +5,8 @@ import { withDb } from "@/lib/mongodb";
 import { LANGUAGE_LIST } from "@/lib/judge/languageList.mjs";
 import { ACHIEVEMENTS } from "@/lib/achievements.mjs";
 import { getLeaderboard } from "@/lib/leaderboard";
+import { getWeeklyStatus } from "@/lib/points";
+import { STREAK_CAP, STREAK_STEP, WEEKS_PER_DUCK, streakBonus } from "@/lib/pointsRules.mjs";
 import Link from "next/link";
 
 export const metadata = {
@@ -57,6 +59,17 @@ export default async function AccountPage({ searchParams }) {
   }
   const hidden = Boolean(user?.hideFromLeaderboard);
 
+  // Streak, week badges and rubber ducks.
+  let weekly = null;
+  if (!dbError) {
+    try {
+      weekly = await getWeeklyStatus(session.userId);
+    } catch (error) {
+      console.error("Failed to load weekly status:", error);
+    }
+  }
+  const ducksWaiting = weekly ? weekly.ducks.filter((duck) => !duck.handedOutAt).length : 0;
+
   const name = user?.name ?? session.name;
   const memberSince = user?.createdAt
     ? new Date(user.createdAt).toLocaleDateString("en-US", {
@@ -93,7 +106,7 @@ export default async function AccountPage({ searchParams }) {
           <p className="account-card-note">
             {dbError
               ? "Couldn't reach the database right now. Try again in a bit."
-              : "Earn points by solving challenges, in as many languages as you can."}
+              : "Each week's challenges pay points during that week only. Check in every week to build your streak."}
           </p>
         </div>
 
@@ -105,6 +118,69 @@ export default async function AccountPage({ searchParams }) {
           </p>
         </div>
       </div>
+
+      {weekly && (
+        <div className="account-grid account-weekly">
+          <div className="account-card">
+            <span className="account-card-label">Weekly streak</span>
+            <span className="account-card-value">
+              {weekly.streak.count > 0
+                ? `🔥 ${weekly.streak.count} ${weekly.streak.count === 1 ? "week" : "weeks"}`
+                : "No streak yet"}
+            </span>
+            <p className="account-card-note">
+              {weekly.streak.active
+                ? `You've checked in this week. Solve something next week for +${streakBonus(weekly.streak.count + 1)}.`
+                : weekly.streak.atRisk
+                  ? `Solve one of this week's challenges to keep it going (+${streakBonus(weekly.streak.count + 1)}).`
+                  : `Your first points each week earn a check-in bonus: +${STREAK_STEP} per week in a row, up to +${STREAK_CAP}.`}
+            </p>
+          </div>
+
+          <div className="account-card">
+            <span className="account-card-label">Rubber ducks</span>
+            <span className="account-card-value">
+              🦆 {weekly.ducks.length} earned{ducksWaiting ? ` · ${ducksWaiting} to pick up` : ""}
+            </span>
+            <p className="account-card-note">
+              {ducksWaiting
+                ? "Grab yours from a club officer at the next meeting. "
+                : ""}
+              {weekly.nextDuck !== null
+                ? `Finish every challenge in ${weekly.nextDuck} more ${weekly.nextDuck === 1 ? "week" : "weeks"} for your next duck (one every ${WEEKS_PER_DUCK} weeks, old weeks count too).`
+                : "Ducks are also given out for ideas that make it onto the site."}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {weekly && weekly.weeks.length > 0 && (
+        <div className="account-card account-achievements">
+          <span className="account-card-label">
+            Weeks completed · {weekly.weeks.filter((w) => w.complete).length} of {weekly.weeks.length}
+          </span>
+          <p className="account-card-note">
+            Old weeks don&apos;t pay points anymore, but finishing them still earns the badge.
+          </p>
+          <div className="achievement-grid">
+            {weekly.weeks.map((week) => (
+              <div
+                key={week.week}
+                className={`achievement-badge${week.complete ? " unlocked" : ""}`}
+                title={week.complete ? "Every challenge solved" : `${week.solved} of ${week.total} solved`}
+              >
+                <span className="achievement-medal" aria-hidden="true">{week.complete ? "✓" : week.solved}</span>
+                <div>
+                  <div className="achievement-badge-title">{week.label}</div>
+                  <div className="achievement-badge-detail">
+                    {week.complete ? "Complete" : `${week.solved} of ${week.total} solved`}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {!dbError && (
         <div className="account-card account-solves">

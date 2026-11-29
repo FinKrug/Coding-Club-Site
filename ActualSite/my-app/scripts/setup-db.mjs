@@ -155,6 +155,43 @@ try {
   const achievements = db.collection("achievements");
   await achievements.createIndex({ userId: 1, key: 1 }, { unique: true });
 
+  // Weekly points (lib/pointsRules.mjs): one payout per challenge per member,
+  // one streak/sweep bonus per week, one of each prize.
+  const credits = db.collection("challengeCredits");
+  await credits.createIndex({ userId: 1, challengeId: 1 }, { unique: true });
+  await db.collection("bonuses").createIndex({ userId: 1, key: 1 }, { unique: true });
+  await db.collection("bonuses").createIndex({ awardedAt: 1 });
+  await db.collection("prizes").createIndex({ userId: 1, key: 1 }, { unique: true });
+  await db.collection("prizes").createIndex({ handedOutAt: 1, earnedAt: 1 });
+
+  // Solves from before weekly points paid per language. Count what each
+  // member already earned on a challenge as their payout for it, so
+  // re-solving an old challenge in yet another language can't top it up.
+  // Safe to re-run ($max never lowers anything).
+  let credited = 0;
+  const earned = await db
+    .collection("solves")
+    .aggregate([
+      { $match: { awarded: { $ne: false }, points: { $gt: 0 } } },
+      { $group: { _id: { userId: "$userId", challengeId: "$challengeId" }, points: { $sum: "$points" } } },
+    ])
+    .toArray();
+  for (const row of earned) {
+    const result = await credits.updateOne(
+      { userId: row._id.userId, challengeId: row._id.challengeId },
+      { $max: { best: row.points || 0 }, $setOnInsert: { week: null, firstAt: new Date(), fromOldRules: true } },
+      { upsert: true }
+    );
+    if (result.upsertedCount) credited += 1;
+  }
+  if (credited) console.log(`Recorded ${credited} earlier challenge payout(s) for the weekly points rules.`);
+
+  // The ideas board (lib/ideas.js).
+  await db.collection("ideas").createIndex({ status: 1, votes: -1, createdAt: -1 });
+  await db.collection("ideas").createIndex({ authorId: 1, createdAt: -1 });
+  await db.collection("ideaVotes").createIndex({ ideaId: 1, userId: 1 }, { unique: true });
+  await db.collection("ideaVotes").createIndex({ userId: 1 });
+
   // Older versions stored the first-solve-in-a-language reward in a
   // "languageBonuses" collection. Move any of those over to achievements
   // (same points, so totals don't change). Safe to re-run. Once the new

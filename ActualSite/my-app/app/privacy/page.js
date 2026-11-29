@@ -101,7 +101,9 @@ export default function PrivacyPage() {
         example, to fix a points problem or hand out a prize). The leaderboard and each challenge&apos;s
         &quot;first to solve&quot; list show other visitors your first name and last initial, your points, how many
         challenges you&apos;ve solved and in which languages. You can hide yourself from both on your Account page.
-        Your email address and password are never shown.
+        Ideas you post on the ideas board show members your first name and last initial along with the idea; who
+        voted for what isn&apos;t shown. Your email address and password are never shown (club developers can see the
+        email of members who&apos;ve earned a prize, so they can get it to them).
       </p>
 
       <h2>Keeping your data safe</h2>

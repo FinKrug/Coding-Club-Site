@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getChallenge } from "@/lib/challenges";
 import { getSession } from "@/lib/session";
-import { getSolveSummary } from "@/lib/points";
+import { getChallengeProgress, getSolveSummary } from "@/lib/points";
 import { getChallengeSolvers } from "@/lib/leaderboard";
 import { LANGUAGE_LIST, pointsFor } from "@/lib/judge/languageList.mjs";
 import { LEARNED_LANGUAGE_POINTS } from "@/lib/achievements.mjs";
+import { earnsPoints, pointsWindow, shortDate, weekLabel, weekOf } from "@/lib/pointsRules.mjs";
+import { clubToday } from "@/lib/clubTime";
 import CodeEditor from "@/components/CodeEditor";
 import InlineText from "@/components/InlineText";
 import fairInfo from "@/data/fairInfo";
@@ -41,16 +43,25 @@ export default async function ProblemPage({ params }) {
 
   if (!problem) notFound();
 
-  // Which languages the signed-in member has solved this in, and which
-  // languages they've used at all (for the "Learned <language>" achievements).
+  // Points only during the challenge's own week (lib/pointsRules.mjs).
+  const window = pointsWindow(problem);
+  const paying = earnsPoints(problem, clubToday());
+  const week = weekOf(problem);
+
+  // Which languages the signed-in member has solved this in, the most this
+  // challenge has paid them, and which "Learned <language>" achievements
+  // they have.
   let solvedLanguages = [];
-  let usedLanguages = null;
+  let progress = null;
   const session = await getSession();
   if (session && problem.tests.hasTests) {
     try {
-      const summary = await getSolveSummary(session.userId);
+      const [summary, mine] = await Promise.all([
+        getSolveSummary(session.userId),
+        getChallengeProgress(session.userId, problem.id),
+      ]);
       solvedLanguages = summary.byChallenge.get(problem.id) || [];
-      usedLanguages = [...summary.languages];
+      progress = mine;
     } catch (error) {
       console.error("Failed to load solves:", error);
     }
@@ -90,15 +101,30 @@ export default async function ProblemPage({ params }) {
           <span className={`difficulty-badge ${problem.difficulty.toLowerCase()}`}>
             {problem.difficulty}
           </span>
-          {problem.tests.hasTests && (
+          {problem.tests.hasTests && paying && (
             <span className="problem-points">
-              {problem.points}–{topPoints} pts depending on language · +{LEARNED_LANGUAGE_POINTS} for learning a language that&apos;s new to you
+              {problem.points}–{topPoints} pts depending on language
+              {window ? `, until ${shortDate(window.end)}` : ""} · +{LEARNED_LANGUAGE_POINTS} for learning a
+              language that&apos;s new to you
+            </span>
+          )}
+          {problem.tests.hasTests && !paying && (
+            <span className="problem-points practice">
+              Practice · points were for {window ? `${shortDate(window.start)} – ${shortDate(window.end)}` : "its week"}
             </span>
           )}
         </div>
 
         {solvedNames.length > 0 && (
           <p className="problem-solved">✓ You&apos;ve solved this in {solvedNames.join(", ")}.</p>
+        )}
+
+        {problem.tests.hasTests && !paying && (
+          <p className="problem-practice-note">
+            This challenge&apos;s points week is over, so solving it now doesn&apos;t earn points. It still counts
+            toward your <strong>{week ? weekLabel(week, problem.week) : "week"} complete</strong> badge, and finishing whole weeks
+            earns rubber ducks. <Link href="/problems">This week&apos;s challenges</Link> are worth points.
+          </p>
         )}
 
         {paragraphs.map((paragraph, index) => (
@@ -177,7 +203,10 @@ export default async function ProblemPage({ params }) {
         starters={tests.starters}
         supportedLanguages={tests.languages}
         solvedLanguages={solvedLanguages}
-        usedLanguages={usedLanguages}
+        learnedLanguages={progress ? progress.learned : null}
+        learnedHere={Boolean(progress?.learnedHere)}
+        pointsOpen={paying}
+        creditBest={progress?.best ?? 0}
         basePoints={problem.points}
         signedIn={Boolean(session)}
         guestCanRun={fairInfo.enabled && problem.id === fairInfo.challengeId}

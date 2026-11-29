@@ -2555,3 +2555,273 @@ section.info-block code,
 .fair-editor .editor {
   margin: 0;
 }
+
+/* ---------- Weekly points ---------- */
+
+.account-weekly {
+  margin-top: 1.25rem;
+}
+
+.problem-points.practice {
+  color: var(--color-text-muted);
+}
+
+.problem-practice-note {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated-2);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.achievement-banner.bonus,
+.achievement-banner.badge {
+  border-color: var(--color-success);
+  background: linear-gradient(135deg, var(--color-success-soft), transparent);
+}
+
+.achievement-banner.bonus .achievement-banner-label,
+.achievement-banner.badge .achievement-banner-label {
+  color: var(--color-success);
+}
+
+.achievement-banner.bonus .achievement-medal,
+.achievement-banner.badge .achievement-medal {
+  background: var(--color-success);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Ideas board ---------- */
+
+.ideas-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.ideas-list .lb-tabs {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.ideas-sort {
+  font-size: 0.85rem;
+  color: var(--color-text-faint);
+  margin: 0 0 1rem;
+}
+
+.ideas-sort a {
+  color: var(--color-text-muted);
+}
+
+.ideas-sort a.active {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.idea-cards {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.idea-card {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+}
+
+.idea-card-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.idea-card-title {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.idea-card-title:hover {
+  color: var(--color-accent);
+}
+
+.idea-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--color-text-faint);
+}
+
+.idea-card-note {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.idea-status {
+  padding: 0.1rem 0.55rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.idea-status.status-planned,
+.idea-status.status-in-progress {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.idea-status.status-done {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.idea-status.status-declined,
+.idea-status.status-removed {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.idea-vote {
+  margin: 0;
+}
+
+.idea-vote-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 3.2rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-elevated-2);
+  color: var(--color-text-muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.idea-vote-button:hover {
+  border-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.idea-vote-button.voted {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.idea-vote-count {
+  font-size: 1.05rem;
+}
+
+.idea-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin: 0.75rem 0;
+}
+
+.idea-form textarea,
+.idea-form select,
+.idea-form input {
+  background: var(--color-bg-elevated-2);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 0.8rem;
+  font-size: 0.95rem;
+  font-family: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.idea-form textarea:focus,
+.idea-form select:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.ideas-new {
+  position: sticky;
+  top: 1rem;
+}
+
+.idea-back {
+  margin-bottom: 1rem;
+}
+
+.idea-detail .points-banner {
+  margin-bottom: 1rem;
+}
+
+.idea-title {
+  margin: 0;
+  font-size: 1.8rem;
+  overflow-wrap: anywhere;
+}
+
+.idea-description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+}
+
+.idea-reward {
+  font-weight: 700;
+  color: var(--color-accent);
+}
+
+.idea-dev {
+  margin-top: 1.25rem;
+  max-width: 560px;
+}
+
+.idea-dev-saved {
+  color: var(--color-success);
+}
+
+.prize-email {
+  font-size: 0.8rem;
+  color: var(--color-text-faint);
+}
+
+@media (max-width: 900px) {
+  .ideas-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ideas-new {
+    position: static;
+    order: -1;
+  }
+}

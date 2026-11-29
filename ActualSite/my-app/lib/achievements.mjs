@@ -24,7 +24,7 @@ export const ACHIEVEMENTS = LANGUAGE_LIST.map((language) => ({
   kind: "learned-language",
   languageId: language.id,
   title: `Learned ${language.name}`,
-  description: `Solve your first challenge in ${language.name}.`,
+  description: `Solve one of the week's challenges in ${language.name}.`,
   points: LEARNED_LANGUAGE_POINTS,
 }));
 

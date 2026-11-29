@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSession } from "@/lib/session";
-import { getLeaderboard, monthName, LEADERBOARD_SIZE } from "@/lib/leaderboard";
+import { getLeaderboard, weekRange, LEADERBOARD_SIZE } from "@/lib/leaderboard";
 
 export const metadata = {
   title: "Leaderboard — Neumont Coding Club",
@@ -27,7 +27,7 @@ function Row({ row }) {
 
 export default async function LeaderboardPage({ searchParams }) {
   const { period: requested } = await searchParams;
-  const period = requested === "month" ? "month" : "all";
+  const period = requested === "week" ? "week" : "all";
   const session = await getSession();
 
   let board = null;
@@ -45,7 +45,7 @@ export default async function LeaderboardPage({ searchParams }) {
           Top <span className="accent">coders</span>
         </h1>
         <p>
-          Ranked by points earned from challenges and achievements. Solving in more languages is the fastest way up.
+          Ranked by points earned. Each week&apos;s challenges only pay points that week, so the way up is to check in every week and keep your streak going.
         </p>
       </section>
 
@@ -54,11 +54,11 @@ export default async function LeaderboardPage({ searchParams }) {
           All time
         </Link>
         <Link
-          href="/leaderboard?period=month"
-          className={`lb-tab${period === "month" ? " active" : ""}`}
-          aria-current={period === "month" ? "page" : undefined}
+          href="/leaderboard?period=week"
+          className={`lb-tab${period === "week" ? " active" : ""}`}
+          aria-current={period === "week" ? "page" : undefined}
         >
-          {monthName()}
+          This week ({weekRange()})
         </Link>
       </nav>
 
@@ -66,8 +66,8 @@ export default async function LeaderboardPage({ searchParams }) {
         <p className="lb-empty">Couldn&apos;t load the leaderboard right now. Try again in a bit.</p>
       ) : board.rows.length === 0 ? (
         <p className="lb-empty">
-          {period === "month"
-            ? "Nobody has earned points this month yet. Be the first!"
+          {period === "week"
+            ? "Nobody has earned points this week yet. Be the first!"
             : "Nobody has earned points yet. Be the first!"}{" "}
           <Link href="/problems">Pick a challenge</Link>
         </p>
