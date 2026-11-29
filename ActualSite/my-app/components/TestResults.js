@@ -137,69 +137,206 @@ function Summary({ results }) {
   );
 }
 
-export default function TestResults({ results, points = null }) {
+// "line 7" button that moves the editor's cursor there.
+function LineLink({ line, onJumpToLine, children }) {
+  if (!line) return <span>{children}</span>;
+  return (
+    <button type="button" className="line-link" onClick={() => onJumpToLine && onJumpToLine(line)}>
+      {children || `line ${line}`}
+    </button>
+  );
+}
+
+// An error's message, where it happened in the member's code, and a hint.
+function ErrorDetails({ test, onJumpToLine }) {
+  return (
+    <>
+      {test.message && <p className="test-message">{test.message}</p>}
+      {test.trace && test.trace.length > 0 && (
+        <ul className="test-trace">
+          {test.trace.map((frame, index) => (
+            <li key={index}>
+              {index === 0 ? "Happened " : "called from "}
+              {frame.line > 0 ? <LineLink line={frame.line} onJumpToLine={onJumpToLine} /> : null}
+              {frame.line > 0 && frame.fn ? " in " : frame.fn ? "in " : ""}
+              {frame.fn && <code>{frame.fn}</code>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {test.hint && <p className="test-hint">💡 {test.hint}</p>}
+    </>
+  );
+}
+
+// Where the compiler (or a crash before the tests) says the problem is.
+function ErrorLines({ lines, onJumpToLine }) {
+  if (!lines || lines.length === 0) return null;
+  return (
+    <ul className="test-trace">
+      {lines.map((entry) => (
+        <li key={entry.line}>
+          <LineLink line={entry.line} onJumpToLine={onJumpToLine} />: {entry.message}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Everything the member's code printed, test by test (Run Code only).
+function ConsolePanel({ results }) {
+  if (results.mode === "submit") {
+    return (
+      <p className="console-note">
+        Printed output isn&apos;t shown on Submit, since it could reveal the hidden tests. Press Run Code to see
+        what your code prints on the example tests.
+      </p>
+    );
+  }
+  const tests = (results.tests || []).filter((t) => !t.hidden);
+  const printedTests = tests.filter((t) => t.printed);
+  const nothing = !results.printed && printedTests.length === 0 && !results.stderr;
+  return (
+    <div className="console">
+      {nothing && (
+        <p className="console-note">
+          Nothing printed. Add a print statement (print, System.out.println, Console.WriteLine, console.log, cout,
+          printf, println!, fmt.Println) and press Run Code to see it here.
+        </p>
+      )}
+      {results.printed && (
+        <div className="console-block">
+          <div className="console-label">Before the tests ran</div>
+          <pre className="console-output">{results.printed}</pre>
+        </div>
+      )}
+      {printedTests.map((test) => (
+        <div key={test.number} className="console-block">
+          <div className="console-label">
+            Test {test.number} · <code>{test.call}</code>
+          </div>
+          <pre className="console-output">{test.printed}</pre>
+        </div>
+      ))}
+      {results.stderr && (
+        <div className="console-block">
+          <div className="console-label error">Error output</div>
+          <pre className="console-output error">{results.stderr}</pre>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function countLines(results) {
+  if (results.mode === "submit") return 0;
+  const texts = [results.printed, results.stderr, ...(results.tests || []).map((t) => t.printed)].filter(Boolean);
+  return texts.reduce((sum, text) => sum + String(text).split("\n").length, 0);
+}
+
+// tab / onTabChange: "tests" or "console" (kept by the editor across runs).
+// onJumpToLine(line): move the editor to a line of the member's code.
+export default function TestResults({ results, points = null, tab = "tests", onTabChange = null, onJumpToLine = null }) {
   const visible = (results.tests || []).filter((t) => !t.hidden);
   const hidden = (results.tests || []).filter((t) => t.hidden);
+  const lines = countLines(results);
+  const showConsole = tab === "console" && results.status !== "compile-error";
 
   return (
     <div className="test-results">
       <Summary results={results} />
       <PointsBanner points={points} />
 
-      {results.status === "compile-error" && <pre className="test-pre">{results.compileOutput}</pre>}
-
-      {visible.map((test) => (
-        <div key={test.number} className={`test-case ${test.status}`}>
-          <div className="test-case-header">
-            <span>Test {test.number}</span>
-            <span className="test-status">{STATUS_TEXT[test.status] || test.status}</span>
-          </div>
-          <dl>
-            <dt>Input</dt>
-            <dd><code>{test.call}</code></dd>
-            <dt>Expected</dt>
-            <dd><code>{test.expected}</code></dd>
-            {test.actual !== undefined && (
-              <>
-                <dt>Your answer</dt>
-                <dd><code>{test.actual}</code></dd>
-              </>
-            )}
-          </dl>
-          {test.message && <p className="test-message">{test.message}</p>}
-        </div>
-      ))}
-
-      {hidden.length > 0 && (
-        <div className="hidden-tests">
-          <div className="hidden-tests-title">
-            Hidden tests: {results.hiddenPassed} of {results.hiddenTotal} passed
-          </div>
-          <div className="hidden-chips">
-            {hidden.map((test) => (
-              <span key={test.number} className={`hidden-chip ${test.status}`} title={test.message || ""}>
-                #{test.number} {STATUS_TEXT[test.status] || test.status}
-              </span>
-            ))}
-          </div>
-          {hidden.some((t) => t.status === "timeout") && (
-            <p className="test-message">
-              A hidden test timed out. Hidden tests can use much bigger inputs, so check your solution is efficient.
-            </p>
-          )}
+      {results.status !== "compile-error" && (
+        <div className="results-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!showConsole}
+            className={`results-tab${showConsole ? "" : " active"}`}
+            onClick={() => onTabChange && onTabChange("tests")}
+          >
+            Tests
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={showConsole}
+            className={`results-tab${showConsole ? " active" : ""}`}
+            onClick={() => onTabChange && onTabChange("console")}
+          >
+            Console{lines > 0 ? ` (${lines} ${lines === 1 ? "line" : "lines"})` : ""}
+          </button>
         </div>
       )}
 
-      {results.printed && (
+      {results.status === "compile-error" && (
         <>
-          <h4 className="test-subheading">What your code printed</h4>
-          <pre className="test-pre">{results.printed}</pre>
+          <ErrorLines lines={results.errorLines} onJumpToLine={onJumpToLine} />
+          <pre className="test-pre">{results.compileOutput}</pre>
         </>
       )}
-      {results.stderr && (
+
+      {showConsole ? (
+        <ConsolePanel results={results} />
+      ) : (
         <>
-          <h4 className="test-subheading">Errors</h4>
-          <pre className="test-pre">{results.stderr}</pre>
+          {results.status !== "compile-error" && results.errorLines && results.errorLines.length > 0 && (
+            <div className="test-case error">
+              <div className="test-case-header">
+                <span>Your program stopped before the tests</span>
+              </div>
+              <ErrorLines lines={results.errorLines} onJumpToLine={onJumpToLine} />
+            </div>
+          )}
+
+          {visible.map((test) => (
+            <div key={test.number} className={`test-case ${test.status}`}>
+              <div className="test-case-header">
+                <span>Test {test.number}</span>
+                <span className="test-status">{STATUS_TEXT[test.status] || test.status}</span>
+              </div>
+              <dl>
+                <dt>Input</dt>
+                <dd><code>{test.call}</code></dd>
+                <dt>Expected</dt>
+                <dd><code>{test.expected}</code></dd>
+                {test.actual !== undefined && (
+                  <>
+                    <dt>Your answer</dt>
+                    <dd><code>{test.actual}</code></dd>
+                  </>
+                )}
+              </dl>
+              <ErrorDetails test={test} onJumpToLine={onJumpToLine} />
+              {test.printed && (
+                <button type="button" className="line-link console-peek" onClick={() => onTabChange && onTabChange("console")}>
+                  See what it printed →
+                </button>
+              )}
+            </div>
+          ))}
+
+          {hidden.length > 0 && (
+            <div className="hidden-tests">
+              <div className="hidden-tests-title">
+                Hidden tests: {results.hiddenPassed} of {results.hiddenTotal} passed
+              </div>
+              <div className="hidden-chips">
+                {hidden.map((test) => (
+                  <span key={test.number} className={`hidden-chip ${test.status}`} title={test.message || ""}>
+                    #{test.number} {STATUS_TEXT[test.status] || test.status}
+                  </span>
+                ))}
+              </div>
+              {hidden.some((t) => t.status === "timeout") && (
+                <p className="test-message">
+                  A hidden test timed out. Hidden tests can use much bigger inputs, so check your solution is efficient.
+                </p>
+              )}
+              {hidden.find((t) => t.hint) && <p className="test-hint">💡 {hidden.find((t) => t.hint).hint}</p>}
+            </div>
+          )}
         </>
       )}
     </div>

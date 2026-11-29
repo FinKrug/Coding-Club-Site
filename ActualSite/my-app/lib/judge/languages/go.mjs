@@ -1,11 +1,11 @@
-// Go (1.13, Judge0 language 60). Go needs every import at the top of the
+// Go (site language 60; written for Go 1.13 and up, see lib/runtimes.js). Go needs every import at the top of the
 // file, so the runner rewrites the member's `package main` line to also
 // import what the runner needs, merged with their own imports. Their import
 // lines are blanked rather than removed, so compiler line numbers still
 // match what they see in the editor.
 import { parseType, elementType } from "../types.mjs";
 
-const RUNNER_IMPORTS = ["encoding/hex", "fmt", "io/ioutil", "os", "strconv", "strings"];
+const RUNNER_IMPORTS = ["encoding/hex", "fmt", "io/ioutil", "os", "runtime", "strconv", "strings"];
 
 function goType(type) {
   if (type.depth > 0) return `[]${goType(elementType(type))}`;
@@ -64,6 +64,7 @@ export const go = {
   },
 
   program(fn, code, nonce) {
+    const userLines = String(code).split("\n").length;
     const { specs, rest } = extractImports(code);
     const all = [...RUNNER_IMPORTS.map((path) => `"${path}"`)];
     for (const spec of specs) {
@@ -119,6 +120,7 @@ func main() {
 	nccTokens = strings.Fields(string(input))
 	count := int(nccInt())
 	for t := 0; t < count; t++ {
+		fmt.Println("${nonce}", t, "START")
 ${reads}
 		line := ""
 		func() {
@@ -127,6 +129,21 @@ ${reads}
 					msg := fmt.Sprint("panic: ", r)
 					if len(msg) > 500 {
 						msg = msg[:500]
+					}
+					// Where in the member's code it happened (their lines only).
+					pcs := make([]uintptr, 64)
+					frames := runtime.CallersFrames(pcs[:runtime.Callers(1, pcs)])
+					shown := 0
+					for {
+						f, more := frames.Next()
+						name := strings.TrimPrefix(f.Function, "main.")
+						if shown < 5 && strings.HasSuffix(f.File, "main.go") && f.Line <= ${userLines} && !strings.HasPrefix(name, "main") && !strings.HasPrefix(name, "ncc") {
+							msg += fmt.Sprintf("\\n@%d %s", f.Line, name)
+							shown++
+						}
+						if !more {
+							break
+						}
 					}
 					line = fmt.Sprintf("${nonce} %d ERR %s", t, nccHex(msg))
 				}

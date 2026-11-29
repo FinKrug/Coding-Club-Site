@@ -2825,3 +2825,135 @@ section.info-block code,
     order: -1;
   }
 }
+
+/* ---------- Console and error details ---------- */
+
+.results-tabs {
+  display: flex;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.results-tab {
+  padding: 0.45rem 0.9rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  margin-bottom: -1px;
+}
+
+.results-tab:hover {
+  color: var(--color-text);
+}
+
+.results-tab.active {
+  color: var(--color-accent);
+  border-bottom-color: var(--color-accent);
+}
+
+.console {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.console-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.console-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+}
+
+.console-label code {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  color: var(--color-text);
+}
+
+.console-label.error {
+  color: var(--color-danger);
+}
+
+.console-output {
+  background: #080808;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.7rem 0.9rem;
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #e6e6e6;
+}
+
+.console-output.error {
+  border-color: var(--color-danger);
+  color: #ffb3b3;
+}
+
+.console-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.test-trace {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.test-trace li + li {
+  margin-top: 0.15rem;
+}
+
+.test-trace code {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  color: var(--color-text);
+}
+
+.line-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.console-peek {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+}
+
+.test-hint {
+  margin: 0.45rem 0 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+  font-size: 0.85rem;
+}
+
+.test-case.error .test-case-header {
+  color: var(--color-danger);
+}

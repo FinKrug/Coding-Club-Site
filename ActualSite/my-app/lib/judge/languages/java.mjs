@@ -1,4 +1,5 @@
-// Java (OpenJDK 13, Judge0 language 62). The file is compiled as Main.java,
+// Java (site language 62; written for OpenJDK 13 and up, runs on the newest
+// Java the Judge0 server has, see lib/runtimes.js). The file is compiled as Main.java,
 // so members write a non-public `class Solution` and the runner adds
 // `public class Main`. The runner uses fully qualified names, so members can
 // add whatever imports they like at the top.
@@ -42,6 +43,7 @@ export const java = {
   },
 
   program(fn, code, nonce) {
+    const userLines = String(code).split("\n").length;
     const reads = fn.params
       .map((p, i) => `            ${javaType(parseType(p.type))} p${i} = ${reader(parseType(p.type))};`)
       .join("\n");
@@ -97,6 +99,8 @@ public class Main {
         NccH.data = System.in.readAllBytes();
         int count = NccH.ri();
         for (int t = 0; t < count; t++) {
+            System.out.println("${nonce} " + t + " START");
+            System.out.flush();
 ${reads}
             String line;
             try {
@@ -104,7 +108,18 @@ ${reads}
                 line = "${nonce} " + t + " OK " + ${writer(returnType, "out")};
             } catch (Throwable e) {
                 String msg = e.toString();
+                if (msg.startsWith("java.lang.")) msg = msg.substring(10);
                 if (msg.length() > 500) msg = msg.substring(0, 500);
+                // Where in the member's code it happened (their lines only).
+                int shown = 0;
+                for (StackTraceElement f : e.getStackTrace()) {
+                    if (shown >= 5) break;
+                    String cls = f.getClassName();
+                    if (cls.equals("Main") || cls.startsWith("NccH") || !"Main.java".equals(f.getFileName())) continue;
+                    if (f.getLineNumber() <= 0 || f.getLineNumber() > ${userLines}) continue;
+                    msg += "\\n@" + f.getLineNumber() + " " + f.getMethodName();
+                    shown++;
+                }
                 line = "${nonce} " + t + " ERR " + NccH.hex(msg);
             }
             System.out.println(line);

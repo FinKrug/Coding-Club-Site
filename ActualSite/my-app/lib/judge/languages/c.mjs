@@ -1,4 +1,4 @@
-// C (GCC 9.2, Judge0 language 50; default dialect gnu11). Uses the
+// C (site language 50; written for GCC 9.2 / gnu11 and up, see lib/runtimes.js). Uses the
 // LeetCode-style C conventions:
 //   - an array parameter `int[] nums` becomes `int* nums, int numsSize`
 //   - a string is `char*`, a string array is `char**`
@@ -128,6 +128,9 @@ static void ncc_write_string(const char* v) {
 }
 
 int main(void) {
+    // Line-buffer stdout so what the member printed shows up even if their
+    // code crashes before the buffer would normally be flushed.
+    setvbuf(stdout, NULL, _IOLBF, 1 << 16);
     size_t cap = 1 << 16;
     ncc_data = (char*)malloc(cap + 1);
     size_t got;
@@ -138,6 +141,8 @@ int main(void) {
     ncc_data[ncc_len] = '\\0';
     long long count = ncc_read_long();
     for (long long t = 0; t < count; t++) {
+        printf("${nonce} %lld START\\n", t);
+        fflush(stdout);
 ${lines.join("\n")}
 ${callAndWrite}
         putchar('\\n');

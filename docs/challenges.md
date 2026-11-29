@@ -111,3 +111,17 @@ From `ActualSite/my-app`:
    npm run judge:selftest
    ```
    Submits sample reference solutions in all 9 supported languages to the Judge0 instance to verify compiler and sandbox functionality.
+
+3. **Language Versions (automatic)**:
+   Each language runs on the newest version the Judge0 server has. About once a day the site asks Judge0 for its language list; when a newer version appears it runs every sample solution (`lib/judge/samples.mjs`) on it first and only switches if they all pass. A version that fails is retried after a week, and the old one keeps running. `GET /api/health` shows what each language runs on. To check right away:
+   ```bash
+   npm run judge:runtimes             # what's running, and what's newer
+   npm run judge:runtimes -- --apply  # test the newer versions and switch to the ones that pass
+   ```
+   Code: `lib/judge/runtimeCheck.mjs` (the check), `lib/runtimes.js` (the site side). Newer languages only appear if the Judge0 server itself is upgraded.
+
+## Console and Error Details
+
+- **Console tab** (Run Code only): what the member's code printed, split by test, plus error output. It's never shown on Submit, since prints there could reveal hidden test inputs.
+- **Errors** say where they happened in the member's code (`line 5 in helper`, clickable, and underlined in the editor), with a plain-English hint for common mistakes (`lib/judge/explain.mjs`). C# has method names but no line numbers (Mono builds without debug info); TypeScript has function names only (line numbers would be for the compiled JavaScript).
+- The runners mark the start of each test with a `<nonce> <i> START` line and append `@<line> <function>` lines to error messages; `parseOutput` in `lib/judge/types.mjs` splits those back out.

@@ -2,6 +2,7 @@ import { getChallengeForGrading } from "@/lib/challenges";
 import { grade, GradingError } from "@/lib/judge/grade.mjs";
 import { executeOnJudge0, Judge0Error } from "@/lib/judge0";
 import { awardSolve } from "@/lib/points";
+import { scheduleRuntimeCheck } from "@/lib/runtimes";
 
 // Shared by POST /api/challenges/[id]/run and /submit.
 // Body: { code: string, languageId: number }
@@ -24,6 +25,9 @@ export async function handleGradeRequest(request, params, mode, session = null) 
   const code = typeof body?.code === "string" ? body.code : "";
   if (!code.trim()) return error("Write some code first.", 400);
   if (code.length > MAX_CODE_LENGTH) return error("Your code is too long (64 KB max).", 413);
+
+  // Once a day, after a response, check Judge0 for newer language versions.
+  scheduleRuntimeCheck();
 
   const { id } = await params;
   let challenge;

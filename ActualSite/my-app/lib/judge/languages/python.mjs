@@ -1,4 +1,5 @@
-// Python 3.8 (Judge0 language 71).
+// Python 3 (site language 71; runs on the newest Python 3 the Judge0 server
+// has, see lib/runtimes.js). Sticks to Python 3.8 syntax so it works on all of them.
 import { parseType, elementType } from "../types.mjs";
 
 function hint(type) {
@@ -25,6 +26,7 @@ export const python = {
   },
 
   program(fn, code, nonce) {
+    const userLines = String(code).split("\n").length;
     const args = fn.params.map((p) => reader(parseType(p.type))).join(", ");
     return `${code}
 
@@ -87,6 +89,7 @@ def _h_main():
     _h_globals = globals()
     _h_count = _h_ri()
     for _h_i in range(_h_count):
+        print("${nonce} " + str(_h_i) + " START", flush=True)
         _h_args = [${args}]
         try:
             # Accept a plain function, or LeetCode-style "class Solution:".
@@ -99,6 +102,18 @@ def _h_main():
             _h_line = "${nonce} " + str(_h_i) + " OK " + ${writer(parseType(fn.returns), "_h_out")}
         except BaseException as _h_e:
             _h_msg = (type(_h_e).__name__ + ": " + str(_h_e))[:500]
+            # Where in the member's code it happened (their lines only).
+            try:
+                import traceback as _h_tb
+                _h_file = _h_main.__code__.co_filename
+                _h_frames = [
+                    _h_f for _h_f in _h_tb.extract_tb(_h_e.__traceback__)
+                    if _h_f.filename == _h_file and _h_f.lineno is not None and _h_f.lineno <= ${userLines}
+                ]
+                for _h_f in _h_frames[-5:][::-1]:
+                    _h_msg += "\\n@" + str(_h_f.lineno) + " " + _h_f.name
+            except BaseException:
+                pass
             _h_line = "${nonce} " + str(_h_i) + " ERR " + (_h_msg.encode("utf-8").hex() or "-")
         print(_h_line, flush=True)
 

@@ -1,4 +1,4 @@
-// C# (Mono 6.6, Judge0 language 51). Members write `public class Solution`
+// C# (site language 51; Mono 6.6 and up, see lib/runtimes.js). Members write `public class Solution`
 // with the method in it. The runner finds the method with reflection, so it
 // works whether they make it static or not, and it uses fully qualified
 // names so members can put any `using` lines at the top.
@@ -95,6 +95,8 @@ public static class NccMain {
         System.Reflection.MethodInfo method = typeof(Solution).GetMethod("${fn.name}", flags);
         int count = NccH.Ri();
         for (int t = 0; t < count; t++) {
+            System.Console.Out.WriteLine("${nonce} " + t + " START");
+            System.Console.Out.Flush();
             object[] args = new object[] { ${args} };
             string line;
             try {
@@ -106,7 +108,8 @@ public static class NccMain {
                 try {
                     result = method.Invoke(target, args);
                 } catch (System.Reflection.TargetInvocationException wrapped) {
-                    if (wrapped.InnerException != null) throw wrapped.InnerException;
+                    // Rethrow the member's own exception, keeping its stack trace.
+                    if (wrapped.InnerException != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(wrapped.InnerException).Throw();
                     throw;
                 }
                 ${csType(returnType)} typed = NccH.Expect<${csType(returnType)}>(result, "${csType(returnType)}");
@@ -114,6 +117,23 @@ public static class NccMain {
             } catch (System.Exception e) {
                 string msg = e.GetType().Name + ": " + e.Message;
                 if (msg.Length > 500) msg = msg.Substring(0, 500);
+                // Which of the member's methods it happened in. (Mono builds
+                // without debug info, so there are no line numbers.)
+                try {
+                    int shown = 0;
+                    var frames = new System.Diagnostics.StackTrace(e, false).GetFrames();
+                    if (frames != null) {
+                        foreach (var f in frames) {
+                            if (shown >= 5) break;
+                            var m = f.GetMethod();
+                            var owner = m == null ? null : m.DeclaringType;
+                            if (owner == null || owner == typeof(NccH) || owner == typeof(NccMain)) continue;
+                            if (owner.Namespace != null && (owner.Namespace.StartsWith("System") || owner.Namespace.StartsWith("Mono"))) continue;
+                            msg += "\\n@0 " + owner.Name + "." + m.Name;
+                            shown++;
+                        }
+                    }
+                } catch (System.Exception) { }
                 line = "${nonce} " + t + " ERR " + NccH.Hex(msg);
             }
             System.Console.Out.WriteLine(line);

@@ -4,6 +4,7 @@ import { getChallenge } from "@/lib/challenges";
 import { getSession } from "@/lib/session";
 import { getChallengeProgress, getSolveSummary } from "@/lib/points";
 import { getChallengeSolvers } from "@/lib/leaderboard";
+import { getRuntimeNames } from "@/lib/runtimes";
 import { LANGUAGE_LIST, pointsFor } from "@/lib/judge/languageList.mjs";
 import { LEARNED_LANGUAGE_POINTS } from "@/lib/achievements.mjs";
 import { earnsPoints, pointsWindow, shortDate, weekLabel, weekOf } from "@/lib/pointsRules.mjs";
@@ -66,6 +67,9 @@ export default async function ProblemPage({ params }) {
       console.error("Failed to load solves:", error);
     }
   }
+  // Which version of each language the code runner uses right now.
+  const runtimeNames = problem.tests.hasTests ? await getRuntimeNames() : {};
+
   // How many members have solved it, and who got there first.
   let solvers = null;
   if (problem.tests.hasTests) {
@@ -208,6 +212,7 @@ export default async function ProblemPage({ params }) {
         pointsOpen={paying}
         creditBest={progress?.best ?? 0}
         basePoints={problem.points}
+        runtimeNames={runtimeNames}
         signedIn={Boolean(session)}
         guestCanRun={fairInfo.enabled && problem.id === fairInfo.challengeId}
       />

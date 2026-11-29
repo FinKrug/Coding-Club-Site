@@ -1,4 +1,4 @@
-// Rust (1.40, Judge0 language 73; compiled with plain `rustc`, so the 2015
+// Rust (site language 73, see lib/runtimes.js; compiled with plain `rustc`, so the 2015
 // edition). Members write a free function. The runner avoids anything newer
 // than Rust 1.40 and works in both the 2015 and 2018 editions.
 import { parseType, elementType } from "../types.mjs";
@@ -17,6 +17,7 @@ export const rust = {
   },
 
   program(fn, code, nonce) {
+    const userLines = String(code).split("\n").length;
     const returnType = parseType(fn.returns);
     const reads = fn.params
       .map((p, i) => `        let p${i}: ${rustType(parseType(p.type))} = NccRead::ncc_read(&mut toks);`)
@@ -71,14 +72,26 @@ impl<T: NccWrite> NccWrite for Vec<T> {
     }
 }
 
+thread_local!(static NCC_PANIC_LINE: ::std::cell::Cell<u32> = ::std::cell::Cell::new(0));
+
 fn main() {
     use std::io::Read;
     let mut input = String::new();
     ::std::io::stdin().read_to_string(&mut input).unwrap();
     let mut toks = input.split_ascii_whitespace();
-    ::std::panic::set_hook(Box::new(|_| {}));
+    // Remember where a panic happened (if it was in the member's code)
+    // instead of printing Rust's default panic message.
+    ::std::panic::set_hook(Box::new(|info| {
+        let line = match info.location() {
+            Some(loc) if loc.file().ends_with("main.rs") && loc.line() as usize <= ${userLines} => loc.line(),
+            _ => 0,
+        };
+        NCC_PANIC_LINE.with(|c| c.set(line));
+    }));
     let count: usize = ncc_tok(&mut toks).parse().unwrap();
     for t in 0..count {
+        println!("${nonce} {} START", t);
+        NCC_PANIC_LINE.with(|c| c.set(0));
 ${reads}
         let result = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(move || -> ${rustType(returnType)} { ${call} }));
         let line = match result {
@@ -97,6 +110,8 @@ ${reads}
                 };
                 let mut msg = format!("panicked: {}", msg);
                 if msg.len() > 500 { let mut cut = 500; while !msg.is_char_boundary(cut) { cut -= 1; } msg.truncate(cut); }
+                let at = NCC_PANIC_LINE.with(|c| c.get());
+                if at > 0 { msg.push_str(&format!("\\n@{} ", at)); }
                 format!("${nonce} {} ERR {}", t, ncc_hex(&msg))
             }
         };

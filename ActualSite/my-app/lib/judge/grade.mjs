@@ -5,9 +5,13 @@
 // stderr, compile_output, message, time, memory }.
 //
 // mode "run":    visible tests only; shows the member everything, including
-//                what their code printed.
+//                what their code printed (per test, for the console) and
+//                error output.
 // mode "submit": every test; hidden tests report only passed/failed, and
 //                printed output is withheld so it can't leak hidden inputs.
+//
+// Errors come with where they happened (`trace`: lines in the member's code)
+// and a plain-English `hint` when it's a common mistake (lib/judge/explain.mjs).
 import {
   buildProgram,
   encodeInput,
@@ -20,6 +24,7 @@ import {
   validateSpec,
   valuesEqual,
 } from "./index.mjs";
+import { CRASH_NAMES, errorLines, hintFor, statusHint } from "./explain.mjs";
 
 // Judge0 status ids
 const ACCEPTED = 3;
@@ -79,11 +84,14 @@ export async function grade({ fn, tests, languageId, code, mode, execute, timeLi
 
   const statusId = result && result.status ? result.status.id : 0;
   const showDetails = mode === "run";
+  const userLines = String(code).split("\n").length;
 
   if (statusId === COMPILE_ERROR) {
+    const compileOutput = clip(result.compile_output || result.stderr || result.message);
     return {
       status: "compile-error",
-      compileOutput: clip(result.compile_output || result.stderr || result.message),
+      compileOutput,
+      errorLines: errorLines(compileOutput, userLines),
       passed: 0,
       total: selected.length,
       tests: [],
@@ -98,26 +106,33 @@ export async function grade({ fn, tests, languageId, code, mode, execute, timeLi
   }
 
   const returnType = parseType(fn.returns);
-  const { results, printed } = parseOutput(result.stdout, nonce, fn);
+  const { results, printed, printedByTest } = parseOutput(result.stdout, nonce, fn);
   let firstMissingSeen = false;
 
   const graded = selected.map((test, index) => {
     const outcome = results.get(index);
     let status;
     let message = "";
+    let trace = [];
+    let hint = null;
     if (outcome && outcome.status === "ok") {
       status = valuesEqual(outcome.value, test.expected, returnType, Boolean(fn.anyOrder)) ? "passed" : "failed";
     } else if (outcome && outcome.status === "error") {
       status = "error";
       message = outcome.message;
+      trace = outcome.trace || [];
+      hint = hintFor(message);
     } else if (!firstMissingSeen) {
       firstMissingSeen = true;
       if (statusId === TIME_LIMIT) {
         status = "timeout";
         message = `Took longer than the ${cpuTimeLimit}s time limit.`;
+        hint = statusHint(TIME_LIMIT);
       } else if (RUNTIME_ERRORS.includes(statusId)) {
         status = "crashed";
-        message = `Your program crashed (${result.status.description}).`;
+        message = `Your program crashed (${CRASH_NAMES[statusId] || result.status.description}).`;
+        // The error output usually says why (e.g. a Rust/C++ abort message).
+        hint = (showDetails && hintFor(result.stderr)) || statusHint(statusId);
       } else {
         status = "error";
         message = "Your program stopped before finishing this test.";
@@ -133,8 +148,13 @@ export async function grade({ fn, tests, languageId, code, mode, execute, timeLi
       entry.expected = formatValue(test.expected);
       if (outcome && outcome.status === "ok") entry.actual = formatValue(outcome.value);
       if (message) entry.message = message;
-    } else if (status === "timeout" || status === "crashed" || status === "not-run") {
-      entry.message = message;
+      if (trace.length) entry.trace = trace;
+      if (hint) entry.hint = hint;
+      if (showDetails && printedByTest.get(index)) entry.printed = clip(printedByTest.get(index));
+    } else {
+      if (status === "timeout" || status === "crashed" || status === "not-run") entry.message = message;
+      // Just the kind of mistake (e.g. "index past the end"), never the details.
+      if (hint) entry.hint = hint;
     }
     return entry;
   });
@@ -150,6 +170,8 @@ export async function grade({ fn, tests, languageId, code, mode, execute, timeLi
     tests: graded,
     printed: showDetails ? clip(printed) : undefined,
     stderr: showDetails ? clip(result.stderr) : undefined,
+    // A crash outside any test (e.g. a Python syntax error) points at a line too.
+    errorLines: showDetails && RUNTIME_ERRORS.includes(statusId) ? errorLines(result.stderr, userLines) : [],
     time: result.time ?? null,
     memory: result.memory ?? null,
   };

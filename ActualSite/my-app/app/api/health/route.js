@@ -1,4 +1,5 @@
 import { withDb } from "@/lib/mongodb";
+import { getRuntimeStatus } from "@/lib/runtimes";
 
 // GET /api/health: checks the site can reach its database. Open it in a
 // browser after deploying (https://neumontcoding.club/api/health) to see
@@ -16,8 +17,11 @@ export async function GET() {
   };
   try {
     await withDb((db) => db.command({ ping: 1 }));
+    const milliseconds = Date.now() - started;
+    // Which version each language runs on (see lib/runtimes.js).
+    const languages = await getRuntimeStatus().catch((error) => ({ error: error.message }));
     return Response.json(
-      { database: "connected", milliseconds: Date.now() - started, settingsPresent: settings },
+      { database: "connected", milliseconds, settingsPresent: settings, languages },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (error) {

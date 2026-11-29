@@ -1,4 +1,5 @@
-// C++ (GCC 9.2, Judge0 language 54; default dialect gnu++14). Members write
+// C++ (site language 54; written for GCC 9.2 / gnu++14 and up, runs on the
+// newest GCC the Judge0 server has, see lib/runtimes.js). Members write
 // a plain function at file scope. The runner passes arguments as local
 // variables, so `vector<int>& nums` and `vector<int> nums` both work.
 import { parseType, elementType } from "../types.mjs";
@@ -66,6 +67,7 @@ export const cpp = {
 #include <cstring>
 #include <exception>
 #include <functional>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -116,11 +118,17 @@ namespace ncc_h {
 }
 
 int main() {
+    // Line-buffer stdout so what the member printed shows up even if their
+    // code crashes before the buffer would normally be flushed.
+    setvbuf(stdout, NULL, _IOLBF, 1 << 16);
     char buffer[65536];
     size_t got;
     while ((got = std::fread(buffer, 1, sizeof buffer, stdin)) > 0) ncc_h::data.insert(ncc_h::data.end(), buffer, buffer + got);
     long long count = ncc_h::readLong();
     for (long long t = 0; t < count; t++) {
+        std::cout.flush();
+        std::printf("${nonce} %lld START\\n", t);
+        std::fflush(stdout);
 ${reads}
         std::string line;
         try {
@@ -131,6 +139,7 @@ ${reads}
         } catch (...) {
             line = std::string("${nonce} ") + std::to_string(t) + " ERR " + ncc_h::hex("an exception was thrown");
         }
+        std::cout.flush();
         std::fputs(line.c_str(), stdout);
         std::fputc('\\n', stdout);
         std::fflush(stdout);

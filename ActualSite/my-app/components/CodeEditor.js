@@ -77,6 +77,7 @@ export default function CodeEditor({
   learnedHere = false, // true if this challenge already unlocked a "Learned" achievement for them
   pointsOpen = true, // false once the challenge's points week is over (practice only)
   creditBest = 0, // the most this challenge has paid them so far
+  runtimeNames = {}, // { [languageId]: "Python (3.13.2)" }: the version each language runs on
   basePoints = 10,
   beginner = false, // simpler layout for the club fair page (app/fair)
   onGraded = null, // called with { result, points, mode } after Run / Submit
@@ -106,6 +107,7 @@ export default function CodeEditor({
   const [code, setCode] = useState(starters[firstLanguage] || "");
   const [output, setOutput] = useState("");
   const [results, setResults] = useState(null);
+  const [resultsTab, setResultsTab] = useState("tests"); // "tests" | "console", kept across runs
   const [points, setPoints] = useState(null);
   const [solved, setSolved] = useState(solvedLanguages);
   const [used, setUsed] = useState(learnedLanguages ?? usedLanguages);
@@ -172,8 +174,50 @@ export default function CodeEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editorReady, languageId, settings?.useLocalLsp, settings?.localLspUrl]);
 
+  // Underline the lines errors point at (compile errors, crashes, and where
+  // each failing visible test threw), like an IDE does.
+  useEffect(() => {
+    const editor = editorRef.current;
+    const monaco = monacoRef.current;
+    const model = editor && editor.getModel();
+    if (!monaco || !model) return;
+    const markers = [];
+    const add = (line, message) => {
+      if (!line || line > model.getLineCount()) return;
+      markers.push({
+        severity: monaco.MarkerSeverity.Error,
+        startLineNumber: line,
+        startColumn: model.getLineFirstNonWhitespaceColumn(line) || 1,
+        endLineNumber: line,
+        endColumn: model.getLineMaxColumn(line),
+        message,
+      });
+    };
+    if (results) {
+      for (const entry of results.errorLines || []) add(entry.line, entry.message);
+      for (const test of results.tests || []) {
+        const at = test.trace && test.trace.find((frame) => frame.line > 0);
+        if (at && !markers.some((m) => m.startLineNumber === at.line)) add(at.line, `Test ${test.number}: ${test.message}`);
+      }
+    }
+    monaco.editor.setModelMarkers(model, "ncc-results", markers);
+  }, [results, editorReady, languageId]);
+
+  // Moves the cursor to a line of the member's code (from an error link).
+  function jumpToLine(line) {
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.revealLineInCenter(line);
+    editor.setPosition({ lineNumber: line, column: 1 });
+    editor.focus();
+  }
+
   function handleCodeChange(value) {
     const next = value || "";
+    // Error underlines are from the last run; once the code changes they'd
+    // point at the wrong lines.
+    const model = editorRef.current && editorRef.current.getModel();
+    if (model && monacoRef.current) monacoRef.current.editor.setModelMarkers(model, "ncc-results", []);
     setCode(next);
     saveDraft(challengeId, languageId, next);
     if (onCodeChange) onCodeChange(next);
@@ -324,6 +368,7 @@ export default function CodeEditor({
           ) : (
             <>Practice mode: this challenge&apos;s points week is over. Solves still count toward your week badges.</>
           )}
+          {runtimeNames[languageId] ? <> Runs on {runtimeNames[languageId]}.</> : null}
         </p>
       )}
 
@@ -391,7 +436,15 @@ export default function CodeEditor({
       )}
 
       {hasTests ? (
-        results && <TestResults results={results} points={points} />
+        results && (
+          <TestResults
+            results={results}
+            points={points}
+            tab={resultsTab}
+            onTabChange={setResultsTab}
+            onJumpToLine={jumpToLine}
+          />
+        )
       ) : (
         <div className="output">
           <h3>Output</h3>

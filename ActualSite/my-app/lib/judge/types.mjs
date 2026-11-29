@@ -265,19 +265,35 @@ function decodeValue(tokens, position, type) {
 //   <nonce> <index> OK <value tokens>
 //   <nonce> <index> ERR <hex of error message>
 // Any other line is the member's own printed output.
+// Reads the runner's output. Lines starting with the nonce are the runner's:
+//   "<nonce> <i> START"         test i is about to run
+//   "<nonce> <i> OK <value>"    test i returned <value>
+//   "<nonce> <i> ERR <hex>"     test i threw; <hex> is the message, then
+//                               "@<line> <function>" lines for where (line 0 = unknown)
+// Anything else is what the member's code printed: before the first test
+// (`printed`) or while test i ran (`printedByTest`).
 export function parseOutput(stdout, nonce, fn) {
   const returnType = parseType(fn.returns);
   const results = new Map();
   const otherLines = [];
+  const byTest = new Map();
+  let current = null;
   for (const line of String(stdout || "").split("\n")) {
     const trimmed = line.replace(/\r$/, "");
     if (!trimmed.startsWith(nonce + " ")) {
-      otherLines.push(trimmed);
+      if (current === null) otherLines.push(trimmed);
+      else byTest.get(current).push(trimmed);
       continue;
     }
     const parts = trimmed.split(" ").filter((part) => part.length > 0);
     const index = Number(parts[1]);
-    if (!Number.isInteger(index) || results.has(index)) continue;
+    if (!Number.isInteger(index)) continue;
+    if (parts[2] === "START") {
+      current = index;
+      if (!byTest.has(index)) byTest.set(index, []);
+      continue;
+    }
+    if (results.has(index)) continue;
     if (parts[2] === "ERR") {
       let message = "";
       try {
@@ -285,7 +301,7 @@ export function parseOutput(stdout, nonce, fn) {
       } catch {
         message = "";
       }
-      results.set(index, { status: "error", message });
+      results.set(index, { status: "error", ...splitError(message) });
     } else if (parts[2] === "OK") {
       try {
         const position = { i: 0 };
@@ -293,12 +309,30 @@ export function parseOutput(stdout, nonce, fn) {
         const value = decodeValue(tokens, position, returnType);
         results.set(index, { status: "ok", value });
       } catch {
-        results.set(index, { status: "error", message: "Returned a value of the wrong type." });
+        results.set(index, { status: "error", message: "Returned a value of the wrong type.", trace: [] });
       }
     }
   }
-  while (otherLines.length && otherLines[otherLines.length - 1] === "") otherLines.pop();
-  return { results, printed: otherLines.join("\n") };
+  const tidy = (lines) => {
+    while (lines.length && lines[lines.length - 1] === "") lines.pop();
+    return lines.join("\n");
+  };
+  const printedByTest = new Map([...byTest.entries()].map(([index, lines]) => [index, tidy(lines)]));
+  return { results, printed: tidy(otherLines), printedByTest };
+}
+
+// "ZeroDivisionError: division by zero\n@7 average\n@3 helper" ->
+// { message: "ZeroDivisionError: division by zero", trace: [{ line: 7, fn: "average" }, ...] }
+export function splitError(text) {
+  const lines = String(text || "").split("\n");
+  const message = [];
+  const trace = [];
+  for (const line of lines) {
+    const match = /^@(\d+) ?(.*)$/.exec(line);
+    if (match && message.length) trace.push({ line: Number(match[1]), fn: match[2].trim() });
+    else message.push(line);
+  }
+  return { message: message.join("\n").trim(), trace };
 }
 
 // ---------- comparing answers ----------
