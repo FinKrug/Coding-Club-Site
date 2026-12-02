@@ -2957,3 +2957,15 @@ section.info-block code,
 .test-case.error .test-case-header {
   color: var(--color-danger);
 }
+
+/* Editor popups (error hovers, IntelliSense docs): never wider than the
+   window, and long messages wrap instead of running off the side. */
+.monaco-editor .monaco-hover {
+  max-width: min(560px, calc(100vw - 24px)) !important;
+}
+
+.monaco-editor .monaco-hover .hover-contents,
+.monaco-editor .monaco-hover .marker {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

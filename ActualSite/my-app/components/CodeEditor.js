@@ -386,7 +386,12 @@ export default function CodeEditor({
             automaticLayout: true,
             scrollBeyondLastLine: false,
             tabSize: 4,
-            wordWrap: "on"
+            wordWrap: "on",
+            // Draw hovers (error messages, IntelliSense info) and suggestion
+            // lists relative to the window instead of inside the editor box,
+            // so they flip below/sideways to stay on screen instead of being
+            // cut off by the page edge or hidden under the navbar.
+            fixedOverflowWidgets: true,
           }}
         />
       </div>
